@@ -198,67 +198,92 @@
 
     return best;
   }
+function hashSeed(seed, board, color) {
+  const text = String(seed) + "|" + color + "|" + board.join("");
+  let hash = 2166136261;
 
-  function chooseMove(board, color, options = {}) {
-    if (!Array.isArray(board) || board.length !== 64) {
-      throw new Error("Transitus board must contain exactly 64 squares.");
-    }
-
-    if (color !== "W" && color !== "B") {
-      throw new Error('Color must be "W" or "B".');
-    }
-
-    const depth = Math.max(
-      1,
-      Math.min(5, Number(options.depth) || 3)
-    );
-
-    const moves = allLegalMoves(board, color);
-    if (moves.length === 0) return null;
-
-    // Try promising moves first to improve alpha-beta pruning.
-    moves.sort((a, b) => {
-      const scoreA = evaluate(applyMove(board, a), color);
-      const scoreB = evaluate(applyMove(board, b), color);
-      return scoreB - scoreA;
-    });
-
-    let bestMove = moves[0];
-    let bestScore = -Infinity;
-    let alpha = -Infinity;
-    const beta = Infinity;
-
-    for (const move of moves) {
-      const score = minimax(
-        applyMove(board, move),
-        depth - 1,
-        alpha,
-        beta,
-        false,
-        color
-      );
-
-      if (score > bestScore) {
-        bestScore = score;
-        bestMove = move;
-      }
-
-      alpha = Math.max(alpha, bestScore);
-    }
-
-    return {
-      from: bestMove.from,
-      to: bestMove.to,
-      score: bestScore,
-      depth
-    };
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
   }
 
-  // Expose a small public API for bots.html and game.html.
-  window.TransitusAI = Object.freeze({
-    legalMoves,
-    allLegalMoves,
-    evaluate,
-    chooseMove
+  return hash >>> 0;
+}
+
+function seededRandom(seed) {
+  let state = seed >>> 0;
+
+  return function () {
+    state += 0x6D2B79F5;
+
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function chooseMove(board, color, options = {}) {
+  if (!Array.isArray(board) || board.length !== 64) {
+    throw new Error("Invalid board.");
+  }
+
+  if (color !== "W" && color !== "B") {
+    throw new Error("Invalid color.");
+  }
+
+  const depth = Math.max(1, Math.min(5, options.depth || 3));
+
+  const moves = allLegalMoves(board, color);
+
+  if (moves.length === 0) {
+    return null;
+  }
+
+  // Each match should supply its own seed.
+  const seed = options.seed ?? Math.floor(Math.random() * 4294967296);
+
+  const random = seededRandom(hashSeed(seed, board, color));
+
+  const scoredMoves = moves.map(move => {
+    const nextBoard = applyMove(board, move);
+
+    const score = minimax(
+      nextBoard,
+      depth - 1,
+      -Infinity,
+      Infinity,
+      false,
+      color
+    );
+
+    return {
+      move,
+      score
+    };
   });
-})();
+
+  // Find the strongest move.
+  const bestScore = Math.max(
+    ...scoredMoves.map(item => item.score)
+  );
+
+  // Keep moves close to the best evaluation.
+  const margin = Math.max(3, Math.abs(bestScore) * 0.01);
+
+  const candidates = scoredMoves.filter(item =>
+    item.score >= bestScore - margin
+  );
+
+  // Randomly choose among similarly strong moves.
+  const selected = candidates[
+    Math.floor(random() * candidates.length)
+  ];
+
+  return {
+    from: selected.move.from,
+    to: selected.move.to,
+    score: selected.score,
+    depth
+  };
+}
