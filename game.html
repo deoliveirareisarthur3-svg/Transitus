@@ -240,6 +240,7 @@ let turn = "W";
 let selected = null;
 let gameOver = false;
 let moveCount = 0;
+let botMatchSeed = Math.floor(Math.random() * 4294967296);
 
     let positionHistory = [];
     let repetitionStarter = null;
@@ -260,6 +261,7 @@ let moveCount = 0;
       selected = null;
       gameOver = false;
       moveCount = 0;
+      botMatchSeed = Math.floor(Math.random() * 4294967296);
 
       positionHistory = [positionKey()];
       repetitionStarter = null;
@@ -325,7 +327,8 @@ const move = window.TransitusAI.chooseMove(
   {
     depth: depth,
     personality: botPersonality,
-    elo: botElo
+    elo: botElo,
+    seed: botMatchSeed
   }
 );
 
