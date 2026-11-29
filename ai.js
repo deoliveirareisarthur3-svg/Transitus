@@ -223,6 +223,7 @@ function seededRandom(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
 function chooseMove(board, color, options = {}) {
   if (!Array.isArray(board) || board.length !== 64) {
     throw new Error("Invalid board.");
@@ -233,6 +234,15 @@ function chooseMove(board, color, options = {}) {
   }
 
   const depth = Math.max(1, Math.min(5, options.depth || 3));
+
+  // Elo controls how close a move must be to the best move.
+  const elo = Math.max(
+    100,
+    Math.min(4000, Number(options.elo) || 1500)
+  );
+
+  const weakness = (4000 - elo) / 3900;
+  const tolerance = 3 + 97 * weakness * weakness;
 
   const moves = allLegalMoves(board, color);
 
@@ -268,14 +278,18 @@ function chooseMove(board, color, options = {}) {
     ...scoredMoves.map(item => item.score)
   );
 
-  // Keep moves close to the best evaluation.
-  const margin = Math.max(3, Math.abs(bestScore) * 0.01);
+  // Never sacrifice a forced win or choose a worse forced outcome
+  // just to introduce Elo-based mistakes.
+  const margin = Math.abs(bestScore) >= 90000
+    ? 0
+    : tolerance;
 
+  // Lower Elo allows a wider range of strategically weaker moves.
   const candidates = scoredMoves.filter(item =>
     item.score >= bestScore - margin
   );
 
-  // Randomly choose among similarly strong moves.
+  // Match-specific randomness selects between the candidates.
   const selected = candidates[
     Math.floor(random() * candidates.length)
   ];
@@ -284,9 +298,11 @@ function chooseMove(board, color, options = {}) {
     from: selected.move.from,
     to: selected.move.to,
     score: selected.score,
-    depth
+    depth,
+    elo
   };
 }
+
   window.TransitusAI = {
     legalMoves,
     allLegalMoves,
