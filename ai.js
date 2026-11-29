@@ -287,3 +287,9 @@ function chooseMove(board, color, options = {}) {
     depth
   };
 }
+window.TransitusAI = {
+  legalMoves,
+  allLegalMoves,
+  evaluate,
+  chooseMove
+};
