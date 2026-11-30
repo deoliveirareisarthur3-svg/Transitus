@@ -241,6 +241,31 @@ let selected = null;
 let gameOver = false;
 let moveCount = 0;
 let botMatchSeed = Math.floor(Math.random() * 4294967296);
+  let aiWorker = null;
+let botRequestId = 0;
+
+if (botMode && window.Worker) {
+  aiWorker = new Worker("ai-worker.js");
+
+  aiWorker.onmessage = function (event) {
+    const data = event.data;
+
+    if (data.requestId !== botRequestId) return;
+    if (gameOver || turn !== botColor) return;
+
+    if (data.error) {
+      statusElement.textContent = "AI Error: " + data.error;
+      return;
+    }
+
+    finishBotMove(data.move);
+  };
+
+  aiWorker.onerror = function () {
+    statusElement.textContent =
+      "Error: The AI worker could not load. Check ai-worker.js.";
+  };
+}
 
     let positionHistory = [];
     let repetitionStarter = null;
@@ -250,6 +275,8 @@ let botMatchSeed = Math.floor(Math.random() * 4294967296);
     }
 
     function resetGame() {
+      botRequestId++;
+      
       board = Array(64).fill(null);
 
       for (let col = 0; col < 8; col++) {
@@ -306,44 +333,52 @@ let botMatchSeed = Math.floor(Math.random() * 4294967296);
 
       return false;
     }
-    function makeBotMove() {
+    
+function makeBotMove() {
   if (!botMode || gameOver || turn !== botColor) return;
 
-  if (!window.TransitusAI) {
+  if (!aiWorker) {
     statusElement.textContent =
-      "Error: The AI file did not load. Check ai.js.";
+      "Error: Web Workers are not supported or the AI worker failed to load.";
     return;
   }
 
-const depth =
-  botElo <= 400 ? 1 :
-  botElo <= 800 ? 2 :
-  botElo <= 1200 ? 3 :
-  botElo <= 1600 ? 4 :
-  botElo <= 2000 ? 5 :
-  botElo <= 2200 ? 6 :
-  botElo <= 2400 ? 7 :
-  botElo <= 2600 ? 8 :
-  botElo <= 2800 ? 10 :
-  botElo <= 3000 ? 12 :
-  botElo <= 3200 ? 14 :
-  botElo <= 3400 ? 16 :
-  botElo <= 3600 ? 18 :
-  botElo <= 3700 ? 20 :
-  botElo <= 3800 ? 22 :
-  botElo <= 3900 ? 24 : 25;
+  const depth =
+    botElo <= 400 ? 1 :
+    botElo <= 800 ? 2 :
+    botElo <= 1200 ? 3 :
+    botElo <= 1600 ? 4 :
+    botElo <= 2000 ? 5 :
+    botElo <= 2200 ? 6 :
+    botElo <= 2400 ? 7 :
+    botElo <= 2600 ? 8 :
+    botElo <= 2800 ? 10 :
+    botElo <= 3000 ? 12 :
+    botElo <= 3200 ? 14 :
+    botElo <= 3400 ? 16 :
+    botElo <= 3600 ? 18 :
+    botElo <= 3700 ? 20 :
+    botElo <= 3800 ? 22 :
+    botElo <= 3900 ? 24 : 25;
 
-const move = window.TransitusAI.chooseMove(
-  board.slice(),
-  botColor,
-  {
-    depth: depth,
-    personality: botPersonality,
-    elo: botElo,
-    seed: botMatchSeed
-  }
-);
+  const requestId = ++botRequestId;
 
+  statusElement.textContent = "The bot is thinking...";
+
+  aiWorker.postMessage({
+    board: board.slice(),
+    color: botColor,
+    options: {
+      depth: depth,
+      personality: botPersonality,
+      elo: botElo,
+      seed: botMatchSeed
+    },
+    requestId
+  });
+}
+
+function finishBotMove(move) {
   if (!move) {
     endGame(
       (botColor === "W" ? "White" : "Black") +
@@ -393,18 +428,19 @@ const move = window.TransitusAI.chooseMove(
 
   positionHistory.push(key);
 
- if (occurrences >= 2) {
-  const loser = lastPlayer;
-  const winner = loser === "W" ? "Black" : "White";
+  if (occurrences >= 2) {
+    const loser = lastPlayer;
+    const winner = loser === "W" ? "Black" : "White";
 
-  endGame(
-    "Threefold repetition! " +
-    (loser === "W" ? "White" : "Black") +
-    " caused the repetition and loses. " +
-    winner + " wins!"
-  );
-  return;
-}
+    endGame(
+      "Threefold repetition! " +
+      (loser === "W" ? "White" : "Black") +
+      " caused the repetition and loses. " +
+      winner + " wins!"
+    );
+    return;
+  }
+
   if (moveCount >= 240) {
     endGame("Draw! The 120-turn limit has been reached.");
     return;
