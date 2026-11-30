@@ -303,10 +303,16 @@ function chooseMove(board, color, options = {}) {
   };
 }
 
-  window.TransitusAI = {
+  const TransitusAI = {
     legalMoves,
     allLegalMoves,
     evaluate,
     chooseMove
   };
+
+  if (typeof window !== "undefined") {
+    window.TransitusAI = TransitusAI;
+  } else {
+    self.TransitusAI = TransitusAI;
+  }
 })();
