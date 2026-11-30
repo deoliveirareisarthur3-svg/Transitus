@@ -233,7 +233,7 @@ function chooseMove(board, color, options = {}) {
     throw new Error("Invalid color.");
   }
 
-  const depth = Math.max(1, Math.min(5, options.depth || 3));
+  const depth = Math.max(1, Math.min(25, options.depth || 3));
 
   // Elo controls how close a move must be to the best move.
   const elo = Math.max(
