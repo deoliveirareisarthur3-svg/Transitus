@@ -168,7 +168,114 @@ function orderMoves(board, moves, perspective, maximizing) {
   });
 }
 
-  function minimax(
+
+function minimax(
+  board,
+  depth,
+  alpha,
+  beta,
+  maximizing,
+  perspective,
+  transpositionTable
+) {
+  const enemy = opponent(perspective);
+
+  if (
+    depth === 0 ||
+    hasReachedGoal(board, "W") ||
+    hasReachedGoal(board, "B")
+  ) {
+    return evaluate(board, perspective);
+  }
+
+  const originalAlpha = alpha;
+  const originalBeta = beta;
+
+  const key =
+    board.map(piece => piece || "-").join("") +
+    (maximizing ? "|M" : "|m");
+
+  const cached = transpositionTable.get(key);
+
+  if (cached && cached.depth >= depth) {
+    if (cached.flag === "exact") {
+      return cached.score;
+    }
+
+    if (cached.flag === "lower") {
+      alpha = Math.max(alpha, cached.score);
+    } else if (cached.flag === "upper") {
+      beta = Math.min(beta, cached.score);
+    }
+
+    if (alpha >= beta) {
+      return cached.score;
+    }
+  }
+
+  const color = maximizing ? perspective : enemy;
+  const moves = allLegalMoves(board, color);
+
+  if (moves.length === 0) {
+    return maximizing ? -90000 - depth : 90000 + depth;
+  }
+
+  const orderedMoves = orderMoves(
+    board,
+    moves,
+    perspective,
+    maximizing
+  );
+
+  let best = maximizing ? -Infinity : Infinity;
+
+  for (const move of orderedMoves) {
+    const value = minimax(
+      applyMove(board, move),
+      depth - 1,
+      alpha,
+      beta,
+      !maximizing,
+      perspective,
+      transpositionTable
+    );
+
+    if (maximizing) {
+      best = Math.max(best, value);
+      alpha = Math.max(alpha, best);
+    } else {
+      best = Math.min(best, value);
+      beta = Math.min(beta, best);
+    }
+
+    if (beta <= alpha) break;
+  }
+
+  let flag = "exact";
+
+  if (best <= originalAlpha) {
+    flag = "upper";
+  } else if (best >= originalBeta) {
+    flag = "lower";
+  }
+
+  if (
+    !transpositionTable.has(key) &&
+    transpositionTable.size >= 100000
+  ) {
+    const oldestKey = transpositionTable.keys().next().value;
+    transpositionTable.delete(oldestKey);
+  }
+
+  transpositionTable.set(key, {
+    depth,
+    score: best,
+    flag
+  });
+
+  return best;
+}
+
     board,
     depth,
     alpha,
@@ -298,18 +405,20 @@ function chooseMove(board, color, options = {}) {
   const seed = options.seed ?? Math.floor(Math.random() * 4294967296);
 
   const random = seededRandom(hashSeed(seed, board, color));
+  const transpositionTable = new Map();
 
   const scoredMoves = moves.map(move => {
     const nextBoard = applyMove(board, move);
 
-    const score = minimax(
-      nextBoard,
-      depth - 1,
-      -Infinity,
-      Infinity,
-      false,
-      color
-    );
+   const score = minimax(
+  nextBoard,
+  depth - 1,
+  -Infinity,
+  Infinity,
+  false,
+  color,
+  transpositionTable
+);
 
     return {
       move,
