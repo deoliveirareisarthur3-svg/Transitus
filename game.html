@@ -261,12 +261,17 @@ if (botMode && window.Worker) {
     finishBotMove(data.move);
   };
 
-  aiWorker.onerror = function () {
-    statusElement.textContent =
-      "Error: The AI worker could not load. Check ai-worker.js.";
-  };
-}
+aiWorker.onerror = function (event) {
+  console.error("Transitus Worker Error:", event);
 
+  statusElement.textContent =
+    "Worker Error: " +
+    (event.message || "Unknown error") +
+    " | File: " +
+    (event.filename || "Unknown") +
+    " | Line: " +
+    (event.lineno || "Unknown");
+};
     let positionHistory = [];
     let repetitionStarter = null;
 
