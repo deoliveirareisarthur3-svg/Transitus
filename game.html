@@ -316,10 +316,22 @@ let botMatchSeed = Math.floor(Math.random() * 4294967296);
   }
 
 const depth =
-  botElo < 500 ? 1 :
-  botElo < 1000 ? 2 :
-  botElo < 1800 ? 3 :
-  botElo < 2600 ? 4 : 5;
+  botElo <= 400 ? 1 :
+  botElo <= 800 ? 2 :
+  botElo <= 1200 ? 3 :
+  botElo <= 1600 ? 4 :
+  botElo <= 2000 ? 5 :
+  botElo <= 2200 ? 6 :
+  botElo <= 2400 ? 7 :
+  botElo <= 2600 ? 8 :
+  botElo <= 2800 ? 10 :
+  botElo <= 3000 ? 12 :
+  botElo <= 3200 ? 14 :
+  botElo <= 3400 ? 16 :
+  botElo <= 3600 ? 18 :
+  botElo <= 3700 ? 20 :
+  botElo <= 3800 ? 22 :
+  botElo <= 3900 ? 24 : 25;
 
 const move = window.TransitusAI.chooseMove(
   board.slice(),
