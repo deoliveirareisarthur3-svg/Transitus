@@ -130,6 +130,44 @@
     return score;
   }
 
+function orderMoves(board, moves, perspective, maximizing) {
+  return moves.slice().sort((a, b) => {
+    function movePriority(move) {
+      const piece = board[move.from];
+
+      const oldRow = Math.floor(move.from / SIZE);
+      const oldCol = move.from % SIZE;
+      const newRow = Math.floor(move.to / SIZE);
+      const newCol = move.to % SIZE;
+
+      const progress = piece === "W"
+        ? oldRow - newRow
+        : newRow - oldRow;
+
+      const oldCenter = 3.5 - Math.abs(3.5 - oldCol);
+      const newCenter = 3.5 - Math.abs(3.5 - newCol);
+
+      const sign = piece === perspective ? 1 : -1;
+
+      let score = sign * (
+        progress * 100 +
+        (newCenter - oldCenter) * 2
+      );
+
+      if (newRow === goalRow(piece)) {
+        score += sign * 100000;
+      }
+
+      return score;
+    }
+
+    const difference =
+      movePriority(b) - movePriority(a);
+
+    return maximizing ? difference : -difference;
+  });
+}
+
   function minimax(
     board,
     depth,
@@ -150,6 +188,12 @@
 
     const color = maximizing ? perspective : enemy;
     const moves = allLegalMoves(board, color);
+    const orderedMoves = orderMoves(
+  board,
+  moves,
+  perspective,
+  maximizing
+);
 
     if (moves.length === 0) {
       // The player to move loses.
@@ -159,7 +203,7 @@
     if (maximizing) {
       let best = -Infinity;
 
-      for (const move of moves) {
+for (const move of orderedMoves) {
         const value = minimax(
           applyMove(board, move),
           depth - 1,
@@ -180,7 +224,7 @@
 
     let best = Infinity;
 
-    for (const move of moves) {
+for (const move of orderedMoves) {
       const value = minimax(
         applyMove(board, move),
         depth - 1,
