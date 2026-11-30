@@ -502,11 +502,11 @@ const move = window.TransitusAI.chooseMove(
            statusElement.textContent = "Choose a " +
             (turn === "W" ? "White" : "Black") + " piece to move.";
 
-          render();
+        render();
 
-          if (botMode && turn === botColor && !gameOver) {
-            makeBotMove();
-          }
+if (botMode && turn === botColor && !gameOver) {
+  makeBotMove();
+}
 
           return;
         }
