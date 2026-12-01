@@ -78,95 +78,101 @@
     return false;
   }
 
-  function evaluate(board, perspective) {
-    const enemy = opponent(perspective);
 
-    // A reached goal is the most important outcome.
-    if (hasReachedGoal(board, perspective)) return 100000;
-    if (hasReachedGoal(board, enemy)) return -100000;
+function evaluate(board, perspective) {
+  const enemy = opponent(perspective);
 
-    const myMoves = allLegalMoves(board, perspective);
-    const enemyMoves = allLegalMoves(board, enemy);
+  if (hasReachedGoal(board, perspective)) return 100000;
+  if (hasReachedGoal(board, enemy)) return -100000;
 
-    // A player with no legal move loses under Transitus rules.
-    if (myMoves.length === 0) return -90000;
-    if (enemyMoves.length === 0) return 90000;
+  const myMoves = allLegalMoves(board, perspective);
+  const enemyMoves = allLegalMoves(board, enemy);
 
-    let score = 0;
+  if (myMoves.length === 0) return -90000;
+  if (enemyMoves.length === 0) return 90000;
 
-    for (let i = 0; i < SIZE * SIZE; i++) {
-      const piece = board[i];
-      if (!piece) continue;
+  // Calculate mobility once for every piece.
+  const mobility = new Array(64).fill(0);
 
-      const row = Math.floor(i / SIZE);
-      const col = i % SIZE;
+  for (const move of myMoves) mobility[move.from]++;
+  for (const move of enemyMoves) mobility[move.from]++;
 
-      const progress = piece === "W" ? 7 - row : row;
-      const centerBonus = 3.5 - Math.abs(3.5 - col);
+  let score = 0;
 
-      let value = progress * 12 + centerBonus * 2;
+  for (let i = 0; i < 64; i++) {
+    const piece = board[i];
+    if (!piece) continue;
 
-      // Reward pieces that have room to advance.
-      const forward = piece === "W" ? -1 : 1;
-      const nextRow = row + forward;
+    const row = Math.floor(i / SIZE);
+    const col = i % SIZE;
 
-      if (
-        nextRow >= 0 && nextRow < SIZE &&
-        board[nextRow * SIZE + col] === EMPTY
-      ) {
-        value += 5;
-      }
+    const progress = piece === "W" ? 7 - row : row;
+    const centerBonus = 3.5 - Math.abs(3.5 - col);
 
-      // Encourage mobility without letting it dominate progress.
-      const mobility = legalMoves(board, i).length;
-      value += mobility * 2;
+    let value = progress * 12 + centerBonus * 2;
 
-      score += piece === perspective ? value : -value;
+    const forward = piece === "W" ? -1 : 1;
+    const nextRow = row + forward;
+
+    if (
+      nextRow >= 0 && nextRow < SIZE &&
+      board[nextRow * SIZE + col] === EMPTY
+    ) {
+      value += 5;
     }
 
-    score += myMoves.length * 2;
-    score -= enemyMoves.length * 2;
+    value += mobility[i] * 2;
 
-    return score;
+    score += piece === perspective ? value : -value;
   }
 
+  score += myMoves.length * 2;
+  score -= enemyMoves.length * 2;
+
+  return score;
+}
+
+
+
 function orderMoves(board, moves, perspective, maximizing) {
-  return moves.slice().sort((a, b) => {
-    function movePriority(move) {
-      const piece = board[move.from];
+  const scored = moves.map(move => {
+    const piece = board[move.from];
 
-      const oldRow = Math.floor(move.from / SIZE);
-      const oldCol = move.from % SIZE;
-      const newRow = Math.floor(move.to / SIZE);
-      const newCol = move.to % SIZE;
+    const oldRow = Math.floor(move.from / SIZE);
+    const oldCol = move.from % SIZE;
+    const newRow = Math.floor(move.to / SIZE);
+    const newCol = move.to % SIZE;
 
-      const progress = piece === "W"
-        ? oldRow - newRow
-        : newRow - oldRow;
+    const progress = piece === "W"
+      ? oldRow - newRow
+      : newRow - oldRow;
 
-      const oldCenter = 3.5 - Math.abs(3.5 - oldCol);
-      const newCenter = 3.5 - Math.abs(3.5 - newCol);
+    const oldCenter = 3.5 - Math.abs(3.5 - oldCol);
+    const newCenter = 3.5 - Math.abs(3.5 - newCol);
 
-      const sign = piece === perspective ? 1 : -1;
+    const sign = piece === perspective ? 1 : -1;
 
-      let score = sign * (
-        progress * 100 +
-        (newCenter - oldCenter) * 2
-      );
+    let priority = sign * (
+      progress * 100 +
+      (newCenter - oldCenter) * 2
+    );
 
-      if (newRow === goalRow(piece)) {
-        score += sign * 100000;
-      }
-
-      return score;
+    if (newRow === goalRow(piece)) {
+      priority += sign * 100000;
     }
 
-    const difference =
-      movePriority(b) - movePriority(a);
-
-    return maximizing ? difference : -difference;
+    return { move, priority };
   });
+
+  scored.sort((a, b) =>
+    maximizing
+      ? b.priority - a.priority
+      : a.priority - b.priority
+  );
+
+  return scored.map(item => item.move);
 }
+
 
 
 function minimax(
